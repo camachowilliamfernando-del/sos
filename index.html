@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🆘 SOS Protect - Alerta de Seguridad</title>
+    
+    <!-- Leaflet CSS para mapas -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        /* Botón de pánico principal */
+        .sos-button-container {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 1000;
+        }
+
+        .sos-button {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            animation: pulse-red 2s infinite;
+            transition: all 0.3s ease;
+            border: 3px solid white;
+        }
+
+        .sos-button i {
+            font-size: 40px;
+            color: white;
+        }
+
+        .sos-button:hover {
+            transform: scale(1.1);
+        }
+
+        @keyframes pulse-red {
+            0% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 20px rgba(220, 38, 38, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+            }
+        }
+
+        /* Header */
+        .header {
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        /* Grid principal */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Tarjetas */
+        .card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .card h3 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Estado de comportamiento */
+        .behavior-status {
+            background: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .status-normal {
+            color: #4ade80;
+        }
+
+        .status-warning {
+            color: #fbbf24;
+        }
+
+        .status-critical {
+            color: #ef4444;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Lista de eventos sospechosos */
+        .event-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .event-item {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+        }
+
+        .event-item.critical {
+            border-left: 4px solid #ef4444;
+        }
+
+        .event-item.warning {
+            border-left: 4px solid #fbbf24;
+        }
+
+        /* Mapa */
+        #map {
+            height: 500px;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        /* Contactos */
+        .contacts-list {
+            margin-top: 15px;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            margin-bottom: 8px;
+        }
+
+        .contact-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .contact-info i {
+            font-size: 20px;
+            color: #4ade80;
+        }
+
+        .remove-contact {
+            background: none;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .add-contact {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .add-contact input {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+        }
+
+        .add-contact button {
+            padding: 10px 20px;
+            background: #3b82f6;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+        }
+
+        /* Botones */
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.9);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: #1e1e2e;
+            border-radius: 30px;
+            padding: 30px;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .modal-content i {
+            font-size: 60px;
+            color: #ef4444;
+            margin-bottom: 20px;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 15px;
+        }
+
+        .countdown {
+            font-size: 48px;
+            font-weight: bold;
+            color: #ef4444;
+            margin: 20px 0;
+        }
+
+        /* Notificaciones */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 12px;
+            background: #1e1e2e;
+            color: white;
+            z-index: 1500;
+            animation: slideIn 0.3s ease;
+            border-left: 4px solid;
+        }
+
+        .notification.success { border-left-color: #4ade80; }
+        .notification.warning { border-left-color: #fbbf24; }
+        .notification.error { border-left-color: #ef4444; }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Loader */
+        .loader {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Botón de pánico -->
+    <div class="sos-button-container">
+        <div class="sos-button" id="sosButton">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+        <h1><i class="fas fa-shield-alt"></i> SOS Protect</h1>
+        <p>Sistema de detección de comportamiento sospechoso y alerta de seguridad</p>
+    </div>
+
+    <div class="container">
+        <div class="main-grid">
+            <!-- Panel izquierdo -->
+            <div>
+                <!-- Estado de comportamiento -->
+                <div class="card">
+                    <h3><i class="fas fa-robot"></i> Análisis de comportamiento</h3>
+                    <div class="behavior-status" id="behaviorStatus">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>Estado actual:</span>
+                            <span id="statusText" class="status-normal">🟢 NORMAL</span>
+                        </div>
+                        <div style="margin-top: 10px;">
+                            <progress id="suspicionLevel" value="0" max="100" style="width:100%; height:8px; border-radius:4px;"></progress>
+                        </div>
+                        <div style="margin-top: 10px; font-size: 12px;">
+                            Nivel de sospecha: <span id="suspicionPercent">0</span>%
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Configuración de rutas -->
+                <div class="card">
+                    <h3><i class="fas fa-route"></i> Rutas seguras</h3>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label style="display: block; margin-bottom: 8px; font-size: 13px;">📍 Casa / Trabajo</label>
+                        <input type="text" id="homeAddress" placeholder="Dirección de casa" style="width:100%; padding:10px; border-radius:10px; border:none; margin-bottom:10px;">
+                        <input type="text" id="workAddress" placeholder="Dirección de trabajo" style="width:100%; padding:10px; border-radius:10px; border:none;">
+                        <button class="btn btn-primary" id="saveRoutes" style="margin-top: 10px; width:100%;">Guardar rutas</button>
+                    </div>
+                </div>
+
+                <!-- Horarios de check-in -->
+                <div class="card">
+                    <h3><i class="fas fa-clock"></i> Check-in automático</h3>
+                    <div class="form-group">
+                        <label style="display: block; margin-bottom: 8px; font-size: 13px;">⏰ Hora de llegada a casa</label>
+                        <input type="time" id="expectedArrival" style="width:100%; padding:10px; border-radius:10px; border:none;">
+                        <button class="btn btn-primary" id="setCheckin" style="margin-top: 10px; width:100%;">Activar check-in</button>
+                    </div>
+                    <div id="checkinStatus" style="margin-top: 10px; font-size: 12px; color: #fbbf24;"></div>
+                </div>
+
+                <!-- Eventos sospechosos -->
+                <div class="card">
+                    <h3><i class="fas fa-list"></i> Eventos detectados</h3>
+                    <div class="event-list" id="eventList">
+                        <div style="text-align: center; padding: 20px; opacity: 0.6;">
+                            <i class="fas fa-check-circle"></i> Sin eventos sospechosos
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel derecho -->
+            <div>
+                <!-- Mapa -->
+                <div class="card">
+                    <h3><i class="fas fa-map-marker-alt"></i> Tu ubicación en tiempo real</h3>
+                    <div id="map"></div>
+                    <div style="margin-top: 15px; display: flex; gap: 10px;">
+                        <button class="btn btn-primary" id="refreshLocation"><i class="fas fa-location-dot"></i> Actualizar ubicación</button>
+                        <button class="btn btn-warning" id="shareLocation"><i class="fas fa-share-alt"></i> Compartir ubicación</button>
+                    </div>
+                </div>
+
+                <!-- Contactos de emergencia -->
+                <div class="card">
+                    <h3><i class="fas fa-users"></i> Contactos de emergencia</h3>
+                    <div class="contacts-list" id="contactsList">
+                        <div style="text-align: center; padding: 20px; opacity: 0.6;">
+                            <i class="fas fa-user-plus"></i> Agrega contactos de confianza
+                        </div>
+                    </div>
+                    <div class="add-contact">
+                        <input type="text" id="contactName" placeholder="Nombre">
+                        <input type="tel" id="contactPhone" placeholder="Teléfono">
+                        <button id="addContact"><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+
+                <!-- Última alerta -->
+                <div class="card" id="lastAlertCard" style="display: none;">
+                    <h3><i class="fas fa-bell"></i> Última alerta</h3>
+                    <div id="lastAlertInfo"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de alerta -->
+    <div class="modal" id="alertModal">
+        <div class="modal-content">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h2>🚨 ALERTA DE SEGURIDAD 🚨</h2>
+            <p>Se ha detectado comportamiento sospechoso</p>
+            <div class="countdown" id="countdown">10</div>
+            <p>Enviando alerta a tus contactos...</p>
+            <button class="btn btn-primary" id="cancelAlert" style="margin-top: 20px;">❌ Cancelar (estoy seguro)</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
